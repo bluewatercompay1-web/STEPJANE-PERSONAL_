@@ -1,0 +1,6 @@
+{
+  "name": "Caja Compartida",
+  "description": "Registro seguro paso a paso de comprobantes, pagos pendientes, productos, mini facturas y división 50/50 entre Stephany Ortiz y Janeth Bejarano.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

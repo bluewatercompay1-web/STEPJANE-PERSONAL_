@@ -1,0 +1,319 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAuthorizedPartner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in [
+          'stephanyortizcantos68@gmail.com',
+          'janethbejarano210@gmail.com'
+        ];
+    }
+
+    function isValidSeller(val) {
+      return val is string && val in ['Stephany Ortiz', 'Janeth Bejarano'];
+    }
+
+    function isValidPartnerEmail(val) {
+      return val is string && val in [
+        'stephanyortizcantos68@gmail.com',
+        'janethbejarano210@gmail.com'
+      ];
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidMoney(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100000;
+    }
+
+    function isValidExtraFee(val, hasExtra) {
+      return hasExtra is bool
+        && (
+          (hasExtra == true && (val == 2 || val == 2.0)) ||
+          (hasExtra == false && (val == 0 || val == 0.0))
+        );
+    }
+
+    function isValidProofUrl(val) {
+      return val is string
+        && val.size() <= 500
+        && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isValidFirstLineItem(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 30
+        && items[0] is map
+        && items[0].keys().hasAll(['productId', 'productName', 'category', 'quantity', 'unitPrice', 'lineTotal'])
+        && items[0].keys().hasOnly(['productId', 'productName', 'category', 'quantity', 'unitPrice', 'lineTotal'])
+        && items[0].productId is string && items[0].productId.size() >= 1 && items[0].productId.size() <= 128
+        && items[0].productName is string && items[0].productName.size() >= 1 && items[0].productName.size() <= 120
+        && items[0].category in ['Producto', 'Combo']
+        && items[0].quantity is int && items[0].quantity >= 1 && items[0].quantity <= 999
+        && isValidMoney(items[0].unitPrice)
+        && isValidMoney(items[0].lineTotal);
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category in ['Producto', 'Combo']
+        && isValidMoney(data.price)
+        && data.active is bool
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 80
+        && isValidDateString(data.transferDate)
+        && isValidMoney(data.transferAmount)
+        && isValidSeller(data.seller)
+        && isValidPartnerEmail(data.accountEmail)
+        && data.bankMethod is string && data.bankMethod.size() >= 1 && data.bankMethod.size() <= 100
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 140
+        && data.customerCedula is string && data.customerCedula.size() <= 30
+        && isValidFirstLineItem(data.items)
+        && isValidMoney(data.subtotal)
+        && isValidExtraFee(data.extraFee, data.hasExtraFee)
+        && isValidMoney(data.totalAmount)
+        && isValidProofUrl(data.proofUrl)
+        && data.hasProofImage is bool
+        && data.sourcePendingId is string
+        && data.sourcePendingId.size() <= 128
+        && (data.sourcePendingId == '' || data.sourcePendingId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() >= 1 && data.createdByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceiptImage(data) {
+      return data.dataUrl is string
+        && data.dataUrl.size() >= 20
+        && data.dataUrl.size() <= 260000
+        && data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,.+')
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPendingPayment(data) {
+      return isValidDateString(data.orderDate)
+        && isValidSeller(data.seller)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 140
+        && data.customerCedula is string && data.customerCedula.size() <= 30
+        && isValidFirstLineItem(data.items)
+        && isValidMoney(data.subtotal)
+        && isValidExtraFee(data.extraFee, data.hasExtraFee)
+        && isValidMoney(data.pendingAmount)
+        && data.status in ['pending', 'paid']
+        && data.transferredReceiptId is string
+        && data.transferredReceiptId.size() <= 128
+        && (data.transferredReceiptId == '' || data.transferredReceiptId.matches('^[a-zA-Z0-9_\\-]+$'))
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() >= 1 && data.createdByEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Products & Combos Catalog ---
+    match /products/{productId} {
+      allow get: if isAuthorizedPartner() && isValidId(productId);
+      allow list: if isAuthorizedPartner() && resource.data.active in [true, false];
+
+      allow create: if isAuthorizedPartner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().keys().hasAll(['name', 'category', 'price', 'active', 'createdByUid', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['name', 'category', 'price', 'active', 'createdByUid', 'createdAt', 'updatedAt'])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAuthorizedPartner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'active', 'updatedAt']);
+
+      allow delete: if isAuthorizedPartner() && isValidId(productId);
+    }
+
+    // --- Paid Receipts ---
+    match /receipts/{receiptId} {
+      allow get: if isAuthorizedPartner() && isValidId(receiptId);
+      allow list: if isAuthorizedPartner() && resource.data.accountEmail in [
+        'stephanyortizcantos68@gmail.com',
+        'janethbejarano210@gmail.com'
+      ];
+
+      allow create: if isAuthorizedPartner()
+        && isValidId(receiptId)
+        && isValidReceipt(incoming())
+        && incoming().keys().hasAll([
+          'receiptNumber', 'transferDate', 'transferAmount', 'seller', 'accountEmail',
+          'bankMethod', 'customerName', 'customerCedula', 'items', 'subtotal',
+          'hasExtraFee', 'extraFee', 'totalAmount', 'proofUrl', 'hasProofImage',
+          'sourcePendingId', 'notes', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'receiptNumber', 'transferDate', 'transferAmount', 'seller', 'accountEmail',
+          'bankMethod', 'customerName', 'customerCedula', 'items', 'subtotal',
+          'hasExtraFee', 'extraFee', 'totalAmount', 'proofUrl', 'hasProofImage',
+          'sourcePendingId', 'notes', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdByEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().sourcePendingId == '' ||
+          exists(/databases/$(database)/documents/pending_payments/$(incoming().sourcePendingId))
+        );
+
+      allow update: if isAuthorizedPartner()
+        && isValidId(receiptId)
+        && isValidReceipt(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByEmail == existing().createdByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().sourcePendingId == existing().sourcePendingId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'receiptNumber', 'transferDate', 'transferAmount', 'seller', 'accountEmail',
+          'bankMethod', 'customerName', 'customerCedula', 'items', 'subtotal',
+          'hasExtraFee', 'extraFee', 'totalAmount', 'proofUrl', 'hasProofImage',
+          'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAuthorizedPartner() && isValidId(receiptId);
+    }
+
+    // --- Compressed Receipt Proof Images (Separated for Fast List Queries) ---
+    match /receipt_images/{receiptId} {
+      allow get: if isAuthorizedPartner() && isValidId(receiptId);
+      allow list: if false;
+
+      allow create: if isAuthorizedPartner()
+        && isValidId(receiptId)
+        && isValidReceiptImage(incoming())
+        && incoming().keys().hasAll(['dataUrl', 'mimeType', 'createdByUid', 'createdAt'])
+        && incoming().keys().hasOnly(['dataUrl', 'mimeType', 'createdByUid', 'createdAt'])
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/receipts/$(receiptId));
+
+      allow update: if isAuthorizedPartner()
+        && isValidId(receiptId)
+        && isValidReceiptImage(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'mimeType'])
+        && exists(/databases/$(database)/documents/receipts/$(receiptId));
+
+      allow delete: if isAuthorizedPartner() && isValidId(receiptId);
+    }
+
+    // --- Pending Payments ---
+    match /pending_payments/{pendingId} {
+      allow get: if isAuthorizedPartner() && isValidId(pendingId);
+      allow list: if isAuthorizedPartner() && resource.data.status in ['pending', 'paid'];
+
+      allow create: if isAuthorizedPartner()
+        && isValidId(pendingId)
+        && isValidPendingPayment(incoming())
+        && incoming().keys().hasAll([
+          'orderDate', 'seller', 'customerName', 'customerCedula', 'items',
+          'subtotal', 'hasExtraFee', 'extraFee', 'pendingAmount', 'status',
+          'transferredReceiptId', 'notes', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'orderDate', 'seller', 'customerName', 'customerCedula', 'items',
+          'subtotal', 'hasExtraFee', 'extraFee', 'pendingAmount', 'status',
+          'transferredReceiptId', 'notes', 'createdByUid', 'createdByEmail',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().status == 'pending'
+        && incoming().transferredReceiptId == ''
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdByEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAuthorizedPartner()
+        && isValidId(pendingId)
+        && isValidPendingPayment(incoming())
+        && existing().status == 'pending'
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByEmail == existing().createdByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit pending payment details
+          (
+            incoming().status == 'pending'
+            && incoming().transferredReceiptId == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'orderDate', 'seller', 'customerName', 'customerCedula', 'items',
+              'subtotal', 'hasExtraFee', 'extraFee', 'pendingAmount', 'notes', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Atomically transfer to paid receipt
+          (
+            incoming().status == 'paid'
+            && incoming().transferredReceiptId.size() >= 1
+            && incoming().transferredReceiptId.matches('^[a-zA-Z0-9_\\-]+$')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'transferredReceiptId', 'updatedAt'
+            ])
+            && existsAfter(/databases/$(database)/documents/receipts/$(incoming().transferredReceiptId))
+          )
+        );
+
+      allow delete: if isAuthorizedPartner()
+        && isValidId(pendingId)
+        && existing().status == 'pending';
+    }
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Producto o combo editable del catálogo de ventas compartidas.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nombre del producto o combo."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Producto", "Combo"],
+          "description": "Tipo de artículo."
+        },
+        "price": {
+          "type": "number",
+          "description": "Precio unitario en dólares (0 a 100000)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si está disponible para seleccionar."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "category", "price", "active", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Comprobante de pago registrado con datos del cliente, productos vendidos y correo de la cuenta.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "transferDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "transferAmount": {
+          "type": "number"
+        },
+        "seller": {
+          "type": "string",
+          "enum": ["Stephany Ortiz", "Janeth Bejarano"]
+        },
+        "accountEmail": {
+          "type": "string",
+          "enum": ["stephanyortizcantos68@gmail.com", "janethbejarano210@gmail.com"]
+        },
+        "bankMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "customerCedula": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "items": {
+          "type": "array",
+          "description": "Lista acotada de productos/combos vendidos (1 a 30)."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "hasExtraFee": {
+          "type": "boolean"
+        },
+        "extraFee": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "proofUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "hasProofImage": {
+          "type": "boolean"
+        },
+        "sourcePendingId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receiptNumber",
+        "transferDate",
+        "transferAmount",
+        "seller",
+        "accountEmail",
+        "bankMethod",
+        "customerName",
+        "customerCedula",
+        "items",
+        "subtotal",
+        "hasExtraFee",
+        "extraFee",
+        "totalAmount",
+        "proofUrl",
+        "hasProofImage",
+        "sourcePendingId",
+        "notes",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReceiptImage": {
+      "title": "ReceiptImage",
+      "description": "Miniatura comprimida del comprobante separada del registro principal para mantener consultas rápidas.",
+      "type": "object",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 260000
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dataUrl", "mimeType", "createdByUid", "createdAt"]
+    },
+    "PendingPayment": {
+      "title": "PendingPayment",
+      "description": "Pedido registrado pendiente de pago que luego puede transferirse a Comprobantes.",
+      "type": "object",
+      "properties": {
+        "orderDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "seller": {
+          "type": "string",
+          "enum": ["Stephany Ortiz", "Janeth Bejarano"]
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "customerCedula": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "items": {
+          "type": "array",
+          "description": "Lista acotada de productos/combos seleccionados (1 a 30)."
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "hasExtraFee": {
+          "type": "boolean"
+        },
+        "extraFee": {
+          "type": "number"
+        },
+        "pendingAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid"]
+        },
+        "transferredReceiptId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderDate",
+        "seller",
+        "customerName",
+        "customerCedula",
+        "items",
+        "subtotal",
+        "hasExtraFee",
+        "extraFee",
+        "pendingAmount",
+        "status",
+        "transferredReceiptId",
+        "notes",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "Product" },
+      "description": "Catálogo editable de productos y combos."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "Receipt" },
+      "description": "Comprobantes pagados compartidos entre Stephany Ortiz y Janeth Bejarano."
+    },
+    "/receipt_images/{receiptId}": {
+      "schema": { "$ref": "ReceiptImage" },
+      "description": "Miniaturas comprimidas de los comprobantes vinculadas por ID de recibo."
+    },
+    "/pending_payments/{pendingId}": {
+      "schema": { "$ref": "PendingPayment" },
+      "description": "Registro de pagos pendientes antes de convertirse en comprobantes."
+    }
+  }
+}
